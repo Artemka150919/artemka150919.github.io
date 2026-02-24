@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор Пленки</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #222;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+        }
+        .card {
+            background-color: #333;
+            border-radius: 15px;
+            padding: 20px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            margin-bottom: 20px;
+        }
+        h2 { margin-top: 0; text-align: center; color: #4CAF50; }
+        label { display: block; margin-bottom: 5px; color: #aaa; font-size: 0.9em; }
+        input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            border: 1px solid #555;
+            background-color: #444;
+            color: #fff;
+            font-size: 18px;
+            box-sizing: border-box;
+        }
+        .big-stat {
+            text-align: center;
+            font-size: 2em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .green { color: #4CAF50; }
+        .red { color: #ff5252; }
+        button {
+            width: 100%;
+            padding: 15px;
+            background-color: #2196F3;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:active { background-color: #1976D2; }
+        button.reset {
+            background-color: #555;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+        .history {
+            margin-top: 20px;
+            font-size: 0.9em;
+            color: #888;
+            max-height: 200px;
+            overflow-y: auto;
+            width: 100%;
+            max-width: 400px;
+        }
+        .history-item {
+            border-bottom: 1px solid #444;
+            padding: 5px 0;
+            display: flex;
+            justify-content: space-between;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Настройки рулона -->
+    <div class="card">
+        <h2>🎬 Параметры рулона</h2>
+        <label>Цена за 1 метр (руб):</label>
+        <input type="number" id="pricePerMeter" value="1500" onchange="saveData()">
+        
+        <label>Остаток пленки (метров):</label>
+        <div class="big-stat green" id="displayRemains">0 м</div>
+        <input type="number" id="currentRemains" placeholder="Введите текущий остаток" onchange="updateDisplay(); saveData()">
+    </div>
+
+    <!-- Калькулятор -->
+    <div class="card">
+        <h2>✂️ Отрезать</h2>
+        <label>Сколько метров отрезаем?</label>
+        <input type="number" id="cutLength" placeholder="Например: 1.5" step="0.1">
+        
+        <div id="resultBlock" style="display:none; margin-bottom: 15px; text-align: center;">
+            Стоимость: <span class="big-stat red" id="costResult">0 ₽</span>
+        </div>
+
+        <button onclick="cutFilm()">ОТРЕЗАТЬ</button>
+    </div>
+
+    <!-- История -->
+    <div class="history" id="historyLog">
+        <!-- Сюда будут падать записи -->
+    </div>
+
+    <button class="reset" onclick="resetAll()">Сбросить всё (Новый рулон)</button>
+
+    <script>
+        // Загрузка данных при старте
+        window.onload = function() {
+            if(localStorage.getItem('film_price')) {
+                document.getElementById('pricePerMeter').value = localStorage.getItem('film_price');
+            }
+            if(localStorage.getItem('film_remains')) {
+                document.getElementById('currentRemains').value = localStorage.getItem('film_remains');
+                updateDisplay();
+            }
+            if(localStorage.getItem('film_history')) {
+                document.getElementById('historyLog').innerHTML = localStorage.getItem('film_history');
+            }
+        };
+
+        function updateDisplay() {
+            let val = document.getElementById('currentRemains').value;
+            document.getElementById('displayRemains').innerText = val + ' м';
+        }
+
+        function saveData() {
+            localStorage.setItem('film_price', document.getElementById('pricePerMeter').value);
+            localStorage.setItem('film_remains', document.getElementById('currentRemains').value);
+        }
+
+        function cutFilm() {
+            let price = parseFloat(document.getElementById('pricePerMeter').value);
+            let remains = parseFloat(document.getElementById('currentRemains').value);
+            let cut = parseFloat(document.getElementById('cutLength').value);
+
+            if (!cut || cut <= 0) {
+                alert("Введите корректную длину!");
+                return;
+            }
+
+            if (cut > remains) {
+                alert("Не хватает пленки на рулоне!");
+                return;
+            }
+
+            let cost = cut * price;
+            let newRemains = remains - cut;
+
+            // Обновляем экран
+            document.getElementById('resultBlock').style.display = 'block';
+            document.getElementById('costResult').innerText = cost.toFixed(0) + ' ₽';
+            
+            // Округляем до 2 знаков после запятой для красоты
+            document.getElementById('currentRemains').value = Math.round(newRemains * 100) / 100;
+            updateDisplay();
+            saveData();
+
+            // Добавляем в историю
+            let date = new Date().toLocaleTimeString().slice(0,5);
+            let historyHTML = `
+                <div class="history-item">
+                    <span>${date} - Отрез: ${cut}м</span>
+                    <span>${cost.toFixed(0)} ₽</span>
+                </div>
+            ` + document.getElementById('historyLog').innerHTML;
+            
+            // Храним только последние 20 записей
+            let tempDiv = document.createElement("div");
+            tempDiv.innerHTML = historyHTML;
+            if(tempDiv.children.length > 20) tempDiv.removeChild(tempDiv.lastChild);
+            
+            let finalHistory = tempDiv.innerHTML;
+            document.getElementById('historyLog').innerHTML = finalHistory;
+            localStorage.setItem('film_history', finalHistory);
+
+            // Очистка поля ввода
+            document.getElementById('cutLength').value = '';
+        }
+
+        function resetAll() {
+            if(confirm("Начать новый рулон? История очистится.")) {
+                localStorage.clear();
+                location.reload();
+            }
+        }
+    </script>
+</body>
+</html>
